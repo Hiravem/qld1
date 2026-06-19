@@ -1,9 +1,13 @@
-const { readExcel, writeExcel, appendRow } = require('../database/excelDb');
+const moment = require('moment');
+const { readExcel, writeExcel } = require('../database/excelDb');
 const userController = require('./userController');
-const { formatDateTime } = userController;
 
-const HOURLY_RATE = 10000;
-const GRACE_PERIOD_MINUTES = 15;
+const HOURLY_RATE = parseInt(process.env.HOURLY_RATE, 10) || 10000;
+const GRACE_PERIOD_MINUTES = parseInt(process.env.GRACE_PERIOD_MINUTES, 10) || 15;
+
+function nowFormatted() {
+  return moment().format('YYYY-MM-DD HH:mm:ss');
+}
 
 class ParkingController {
   async getAllSpaces(req, res, next) {
@@ -37,7 +41,7 @@ class ParkingController {
 
       spaces[spaceIndex].space_status = space_status;
       spaces[spaceIndex].is_manual = 1;
-      spaces[spaceIndex].entry_time = space_status === 'occupied' ? formatDateTime() : null;
+      spaces[spaceIndex].entry_time = space_status === 'occupied' ? nowFormatted() : null;
 
       await writeExcel('parking_spaces', spaces);
 
@@ -79,33 +83,78 @@ class ParkingController {
     }
   }
 
-  async findFirstFreeSpace() {
-    const spaces = await readExcel('parking_spaces');
-    return spaces.find((s) => s.space_status === 'free' && !s.is_manual) || null;
+  async getOccupancyStats(req, res, next) {
+    try {
+      const spaces = await readExcel('parking_spaces');
+      const total = spaces.length;
+      const occupied = spaces.filter((s) => s.space_status === 'occupied').length;
+      const free = spaces.filter((s) => s.space_status === 'free').length;
+      res.json({
+        success: true,
+        total,
+        occupied,
+        free,
+        occupancy_rate: total ? `${((occupied / total) * 100).toFixed(1)}%` : '0%',
+      });
+    } catch (error) {
+      next(error);
+    }
   }
 
-  async getNextSessionId() {
-    const sessions = await readExcel('parking_sessions');
+  getNextSessionId(sessions) {
     if (sessions.length === 0) return 1001;
     const maxId = Math.max(...sessions.map((s) => Number(s.session_id) || 0));
     return maxId + 1;
   }
 
-  calculateFee(entryTime, exitTime) {
-    const entry = new Date(entryTime);
-    const exit = new Date(exitTime);
-    const durationMinutes = Math.max(0, Math.floor((exit - entry) / 60000));
+  /**
+   * Tính phí gửi xe: đọc entry_time từ Excel, so sánh với giờ hiện tại bằng moment.
+   * @param {string} entryTime - Giờ vào từ sheet parking_sessions
+   * @param {string|Date} [exitTime] - Giờ ra (mặc định: hiện tại)
+   */
+  calculateFee(entryTime, exitTime = moment()) {
+    const entryMoment = moment(entryTime, 'YYYY-MM-DD HH:mm:ss', true);
+    const exitMoment = moment(exitTime);
+
+    if (!entryMoment.isValid()) {
+      throw new Error(`entry_time không hợp lệ: ${entryTime}`);
+    }
+
+    const durationMinutes = exitMoment.diff(entryMoment, 'minutes');
     const billableMinutes = Math.max(0, durationMinutes - GRACE_PERIOD_MINUTES);
-    const durationHours = Math.ceil(billableMinutes / 60) || (billableMinutes > 0 ? 1 : 0);
-    return durationHours * HOURLY_RATE;
+    const durationHours = billableMinutes > 0 ? Math.ceil(billableMinutes / 60) : 0;
+
+    return {
+      duration_minutes: durationMinutes,
+      billable_minutes: billableMinutes,
+      duration_hours: durationHours,
+      hourly_rate: HOURLY_RATE,
+      grace_period: GRACE_PERIOD_MINUTES,
+      total_fee: durationHours * HOURLY_RATE,
+    };
+  }
+
+  async calculateFeeHandler(req, res, next) {
+    try {
+      const { entry_time, exit_time } = req.body;
+      if (!entry_time) {
+        return res.status(400).json({ success: false, error: 'entry_time is required' });
+      }
+      const fee = this.calculateFee(entry_time, exit_time);
+      res.json({ success: true, ...fee });
+    } catch (error) {
+      next(error);
+    }
   }
 
   /**
-   * Xử lý quy trình xe vào: xác thực thẻ → cấp ô trống → ghi session → cập nhật ô.
-   * Trả về thông tin để gửi lệnh MQTT (nếu có broker).
+   * Quy trình xe vào — đọc/ghi trực tiếp từ Excel (không dùng MySQL).
    */
   async handleEntry(rfidCard) {
-    const user = await userController.findByRfid(rfidCard);
+    const users = await readExcel('users');
+    const rfid = String(rfidCard || '').trim().toUpperCase();
+    const user = users.find((u) => String(u.rfid_card || '').trim().toUpperCase() === rfid);
+
     if (!user) {
       return { success: false, error: 'CARD_NOT_FOUND', message: 'Thẻ RFID không hợp lệ' };
     }
@@ -113,48 +162,49 @@ class ParkingController {
       return { success: false, error: 'CARD_INACTIVE', message: 'Thẻ đã bị vô hiệu hóa' };
     }
 
-    const activeSessions = (await readExcel('parking_sessions')).filter(
-      (s) => s.user_id == user.user_id && !s.exit_time
-    );
-    if (activeSessions.length > 0) {
+    const sessions = await readExcel('parking_sessions');
+    const alreadyParked = sessions.find((s) => s.user_id == user.user_id && !s.exit_time);
+    if (alreadyParked) {
       return { success: false, error: 'ALREADY_PARKED', message: 'Xe đang trong bãi' };
     }
 
-    const freeSpace = await this.findFirstFreeSpace();
-    if (!freeSpace) {
+    const spaces = await readExcel('parking_spaces');
+    const freeIndex = spaces.findIndex((s) => s.space_status === 'free');
+    if (freeIndex === -1) {
       return { success: false, error: 'NO_SPACE', message: 'Bãi xe đã đầy' };
     }
 
-    const now = formatDateTime();
-    const sessionId = await this.getNextSessionId();
-
-    const session = {
-      session_id: sessionId,
+    const now = nowFormatted();
+    const newSession = {
+      session_id: this.getNextSessionId(sessions),
       user_id: user.user_id,
       vehicle_plate: user.vehicle_plate,
-      space_id: freeSpace.space_id,
+      space_id: spaces[freeIndex].space_id,
       entry_time: now,
       exit_time: null,
       total_fee: 0,
       payment_status: 'pending',
     };
 
-    await appendRow('parking_sessions', session);
+    sessions.push(newSession);
+    await writeExcel('parking_sessions', sessions);
 
-    const spaces = await readExcel('parking_spaces');
-    const idx = spaces.findIndex((s) => s.space_id == freeSpace.space_id);
-    spaces[idx].space_status = 'occupied';
-    spaces[idx].entry_time = now;
-    await writeExcel('parking_spaces', spaces);
+    const updatedSpaces = [...spaces];
+    updatedSpaces[freeIndex] = {
+      ...updatedSpaces[freeIndex],
+      space_status: 'occupied',
+      entry_time: now,
+    };
+    await writeExcel('parking_spaces', updatedSpaces);
 
     return {
       success: true,
       user,
-      session,
-      space: spaces[idx],
+      session: newSession,
+      space: updatedSpaces[freeIndex],
       mqtt: {
         gate: 'open',
-        robot: { action: 'MOVE_TO_SPACE', space_number: spaces[idx].space_number },
+        robot: { action: 'MOVE_TO_SPACE', space_number: updatedSpaces[freeIndex].space_number },
       },
     };
   }
@@ -171,14 +221,14 @@ class ParkingController {
       return { success: false, error: 'NO_ACTIVE_SESSION', message: 'Không có phiên gửi xe đang hoạt động' };
     }
 
-    const now = formatDateTime();
+    const now = nowFormatted();
     const session = sessions[activeIdx];
-    const totalFee = this.calculateFee(session.entry_time, now);
+    const fee = this.calculateFee(session.entry_time, now);
 
     sessions[activeIdx] = {
       ...session,
       exit_time: now,
-      total_fee: totalFee,
+      total_fee: fee.total_fee,
       payment_status: 'completed',
     };
     await writeExcel('parking_sessions', sessions);
@@ -196,6 +246,7 @@ class ParkingController {
       success: true,
       user,
       session: sessions[activeIdx],
+      fee,
       space: spaces[spaceIdx],
       mqtt: {
         gate: 'open',

@@ -3,9 +3,11 @@ const cors = require('cors');
 const bodyParser = require('body-parser');
 const path = require('path');
 const fs = require('fs');
+require('dotenv').config();
 
 const parkingRoutes = require('./routes/parkingRoutes');
 const userRoutes = require('./routes/userRoutes');
+const mqttClient = require('./mqtt/mqttClient');
 const { errorHandler } = require('./middleware/errorHandler');
 const { FILE_PATH } = require('./database/excelDb');
 
@@ -14,6 +16,7 @@ const app = express();
 app.use(cors());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, '..')));
 
 async function ensureDatabase() {
   if (!fs.existsSync(FILE_PATH)) {
@@ -23,10 +26,23 @@ async function ensureDatabase() {
   }
 }
 
+async function connectMqtt() {
+  const required = process.env.MQTT_REQUIRED === 'true';
+  try {
+    await mqttClient.connect();
+  } catch (error) {
+    console.warn(`⚠ MQTT: ${error.message}`);
+    if (required) throw error;
+    console.warn('   API vẫn chạy — khởi động Mosquitto: v2/mosquitto/scripts/start-mosquitto.bat');
+  }
+}
+
 async function startApp() {
   try {
     await ensureDatabase();
-    console.log('✓ Excel database sẵn sàng:', FILE_PATH);
+    console.log('✓ Excel database:', FILE_PATH);
+
+    await connectMqtt();
 
     app.use('/api/parking', parkingRoutes);
     app.use('/api/users', userRoutes);
@@ -37,8 +53,14 @@ async function startApp() {
         version: '2.0.0',
         database: 'excel',
         database_path: FILE_PATH,
+        mqtt: mqttClient.isConnected ? 'connected' : 'disconnected',
+        mqtt_broker: process.env.MQTT_BROKER || 'mqtt://127.0.0.1:1883',
         timestamp: new Date(),
       });
+    });
+
+    app.get('/', (req, res) => {
+      res.sendFile(path.join(__dirname, '..', 'index.html'));
     });
 
     app.use(errorHandler);
@@ -46,12 +68,12 @@ async function startApp() {
 
     const PORT = process.env.PORT || 3001;
     app.listen(PORT, () => {
-      console.log(`🚀 v2 Backend running on http://localhost:${PORT}`);
-      console.log(`   GET  /api/parking          — trạng thái 9 ô đỗ`);
-      console.log(`   PUT  /api/parking/:id      — cập nhật thủ công ô đỗ`);
-      console.log(`   POST /api/parking/entry    — mô phỏng xe vào (body: rfid_card)`);
-      console.log(`   POST /api/parking/exit     — mô phỏng xe ra`);
-      console.log(`   POST /api/users/validate-rfid`);
+      console.log(`🚀 v2 Backend → http://localhost:${PORT}`);
+      console.log(`📊 Frontend → http://localhost:${PORT}/`);
+      console.log('   GET  /api/parking');
+      console.log('   PUT  /api/parking/:id');
+      console.log('   POST /api/parking/entry | /exit');
+      console.log('   MQTT parking/gate/request → Excel → device/robot control');
     });
   } catch (error) {
     console.error('❌ Server initialization failed:', error.message);

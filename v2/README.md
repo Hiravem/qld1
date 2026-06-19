@@ -23,6 +23,13 @@ v2/
 │   │   └── userRoutes.js
 │   └── middleware/
 │       └── errorHandler.js
+├── esp32/
+│   ├── include/config.h
+│   ├── gate/                   # ESP32 Cổng RFID
+│   └── robot/                  # ESP32 Robot
+├── index.html                  # Web Dashboard
+└── mosquitto/
+    └── mosquitto.conf
 ```
 
 ## Cấu hình Excel (`database.xlsx`)
@@ -67,14 +74,59 @@ v2/
 | `total_fee` | Phí (VND) |
 | `payment_status` | `pending` / `completed` |
 
+## MQTT Topics (Sub-task 4)
+
+| Topic | Hướng | Payload |
+|-------|-------|---------|
+| `parking/gate/request` | ESP32 → Backend | `{ "rfid_card": "A3B2C5D4", "action": "entry" }` |
+| `parking/device/control` | Backend → Cổng | `"open"` |
+| `parking/robot/control` | Backend → Robot | `{ "action": "MOVE_TO_SPACE", "space_number": 2 }` |
+| `parking/status/spaces` | Backend → Frontend | Cập nhật trạng thái ô |
+| `parking/status/events` | Backend → Frontend | Log sự kiện vào/ra |
+
+### Cài Mosquitto (port 1883)
+
+```bash
+# Windows — cài qua winget
+v2\mosquitto\scripts\setup-mosquitto.bat
+
+# Khởi động broker
+v2\mosquitto\scripts\start-mosquitto.bat
+```
+
+File cấu hình: `v2/mosquitto/mosquitto.conf` — listener **1883** (MQTT), **9001** (WebSocket).
+
+### Test MQTT (không cần ESP32)
+
+```bash
+# Terminal 1: Mosquitto
+v2\mosquitto\scripts\start-mosquitto.bat
+
+# Terminal 2: Backend
+cd v2/backend && npm start
+
+# Terminal 3: Mô phỏng quẹt thẻ
+npm run simulate:entry
+npm run simulate:exit
+```
+
 ## Khởi động
 
 ```bash
 cd v2/backend
-npm install
-npm run init-db    # Tạo lại database.xlsx nếu cần
-npm start          # http://localhost:3001
+conf.bat           # Cấu hình .env (PORT, MQTT, phí)
+start.bat          # Khởi động backend + Web Dashboard
+delete.bat         # Reset database.xlsx về mặc định
+npm install        # Lần đầu: cài dependencies
 ```
+
+## Module `database/excelDb.js`
+
+| Hàm | Mô tả |
+|-----|-------|
+| `readExcel(sheetName)` | Đọc sheet → mảng object (giống kết quả MySQL) |
+| `writeExcel(sheetName, dataArray)` | Ghi đè sheet, lưu an toàn qua file tạm |
+| `appendRow(sheetName, rowData)` | Chèn thêm 1 dòng (tiện ích nội bộ) |
 
 > **Lưu ý:** Đóng file `database.xlsx` trong Excel trước khi chạy backend — Windows khóa file khi đang mở.
 
@@ -85,6 +137,8 @@ npm start          # http://localhost:3001
 | GET | `/api/health` | Kiểm tra trạng thái server |
 | GET | `/api/parking` | Lấy trạng thái 9 ô đỗ |
 | PUT | `/api/parking/:id` | Cập nhật thủ công (`body: { space_status }`) |
+| GET | `/api/parking/stats` | Thống kê trống/đầy |
+| POST | `/api/parking/calculate-fee` | Tính phí — `{ "entry_time": "2026-06-19 20:30:00" }` |
 | POST | `/api/parking/entry` | Xe vào — `{ "rfid_card": "A3B2C5D4" }` |
 | POST | `/api/parking/exit` | Xe ra — `{ "rfid_card": "A3B2C5D4" }` |
 | GET | `/api/parking/sessions/recent` | Lịch sử phiên gần đây |

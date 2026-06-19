@@ -1,20 +1,14 @@
 const { readExcel } = require('../database/excelDb');
-
-function normalizeRfid(rfid) {
-  return String(rfid || '').trim().toUpperCase();
-}
-
-function formatDateTime(date = new Date()) {
-  const d = date instanceof Date ? date : new Date(date);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
+const moment = require('moment');
 
 class UserController {
+  /**
+   * Tra cứu user từ sheet users bằng mã RFID (thay cho SELECT MySQL).
+   */
   async findByRfid(rfidCard) {
     const users = await readExcel('users');
-    const rfid = normalizeRfid(rfidCard);
-    return users.find((u) => normalizeRfid(u.rfid_card) === rfid) || null;
+    const rfid = String(rfidCard || '').trim().toUpperCase();
+    return users.find((u) => String(u.rfid_card || '').trim().toUpperCase() === rfid) || null;
   }
 
   async validateRFID(req, res, next) {
@@ -24,7 +18,11 @@ class UserController {
         return res.status(400).json({ success: false, error: 'rfid_card is required' });
       }
 
-      const user = await this.findByRfid(rfid_card);
+      const users = await readExcel('users');
+      const user = users.find(
+        (u) => String(u.rfid_card || '').trim().toUpperCase() === String(rfid_card).trim().toUpperCase()
+      );
+
       if (!user) {
         return res.status(404).json({ success: false, valid: false, message: 'Thẻ không tồn tại' });
       }
@@ -55,5 +53,3 @@ class UserController {
 }
 
 module.exports = new UserController();
-module.exports.formatDateTime = formatDateTime;
-module.exports.normalizeRfid = normalizeRfid;
