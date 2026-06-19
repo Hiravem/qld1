@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bãi Đỗ Xe Thông Minh</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #f0f0f0;
+            padding: 10px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-size: 28px;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        /* Main Layout */
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 2fr 1fr;
+            gap: 15px;
+            padding: 20px;
+            min-height: 600px;
+        }
+
+        /* Camera Section */
+        .camera-section {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .camera-display {
+            background: #000;
+            border: 3px solid #333;
+            border-radius: 8px;
+            overflow: hidden;
+            flex-grow: 1;
+            min-height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #888;
+            font-size: 14px;
+        }
+
+        .camera-display img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .plate-display {
+            background: #1a1a1a;
+            border: 2px solid #ffaa00;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            color: white;
+        }
+
+        .plate-display .plate-number {
+            font-size: 12px;
+            color: #aaa;
+            margin-bottom: 5px;
+        }
+
+        .plate-display .plate-main {
+            font-size: 42px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            color: white;
+        }
+
+        /* Center Section */
+        .center-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Info Panel */
+        .info-panel {
+            background: #ecf0f1;
+            border-radius: 8px;
+            padding: 15px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .info-label {
+            font-size: 12px;
+            color: #555;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            font-size: 16px;
+            color: #2c3e50;
+            font-weight: bold;
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+            border: 1px solid #bdc3c7;
+        }
+
+        /* Mode Selector */
+        .mode-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .mode-btn {
+            padding: 15px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .mode-btn.auto {
+            background: #3498db;
+            color: white;
+        }
+
+        .mode-btn.manual {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .mode-btn.active {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Auto Control */
+        .auto-control {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .control-btn {
+            padding: 20px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: white;
+        }
+
+        .control-btn.vao {
+            background: #27ae60;
+        }
+
+        .control-btn.vao:hover {
+            background: #229954;
+        }
+
+        .control-btn.ra {
+            background: #e67e22;
+        }
+
+        .control-btn.ra:hover {
+            background: #d35400;
+        }
+
+        .control-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* Parking Spaces */
+        .parking-spaces {
+            background: #ecf0f1;
+            border-radius: 8px;
+            padding: 20px;
+        }
+
+        .parking-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .spaces-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .space {
+            aspect-ratio: 1;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid #bdc3c7;
+        }
+
+        .space.empty {
+            background: #27ae60;
+            color: white;
+        }
+
+        .space.occupied {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .space.processing {
+            background: #f39c12;
+            color: white;
+            animation: pulse 1s infinite;
+        }
+
+        .space:hover {
+            transform: scale(1.05);
+        }
+
+        .space-number {
+            font-size: 16px;
+            margin-bottom: 5px;
+        }
+
+        .space-price {
+            font-size: 11px;
+            opacity: 0.9;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        /* Right Section */
+        .right-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Available Spaces */
+        .available-box {
+            background: #27ae60;
+            color: white;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .available-label {
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        .available-number {
+            font-size: 48px;
+            font-weight: bold;
+        }
+
+        /* Fee Section */
+        .fee-section {
+            background: #ecf0f1;
+            border-radius: 8px;
+            padding: 15px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        .fee-item {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .fee-label {
+            font-size: 12px;
+            color: #555;
+            font-weight: bold;
+        }
+
+        .fee-value {
+            background: white;
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid #bdc3c7;
+            text-align: right;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        /* Manual Control */
+        .manual-control {
+            background: #ecf0f1;
+            border-radius: 8px;
+            padding: 15px;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .manual-btn {
+            padding: 15px;
+            font-size: 14px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f39c12;
+            color: white;
+        }
+
+        .manual-btn:hover {
+            background: #e67e22;
+        }
+
+        .manual-btn:active {
+            transform: scale(0.95);
+        }
+
+        .manual-btn.arrow {
+            font-size: 20px;
+        }
+
+        /* Footer */
+        .footer {
+            background: #e74c3c;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .exit-btn {
+            background: #c0392b;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .exit-btn:hover {
+            background: #a93226;
+        }
+
+        .exit-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* Status Messages */
+        .status-message {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            animation: slideIn 0.3s ease-in-out;
+        }
+
+        .status-message.success {
+            background: #27ae60;
+        }
+
+        .status-message.error {
+            background: #e74c3c;
+        }
+
+        .status-message.info {
+            background: #3498db;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+            }
+            to {
+                transform: translateX(0);
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                min-height: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            BÃI ĐỖ XE THÔNG MINH
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Section: Camera -->
+            <div class="camera-section">
+                <div class="camera-display" id="cameraDisplay">
+                    <span>Camera Feed</span>
+                </div>
+                <div class="plate-display">
+                    <div class="plate-number" id="plateNumber">11B'950.32</div>
+                    <div class="plate-main" id="plateMain">11B</div>
+                </div>
+            </div>
+
+            <!-- Center Section -->
+            <div class="center-section">
+                <!-- Info Panel -->
+                <div class="info-panel">
+                    <div class="info-item">
+                        <label class="info-label">Giờ vào</label>
+                        <input type="text" class="info-value" id="timeIn" value="10:55:01 - 18/06/2025" readonly>
+                    </div>
+                    <div class="info-item">
+                        <label class="info-label">Giờ ra</label>
+                        <input type="text" class="info-value" id="timeOut" value="15:34:02 - 18/06/2025" readonly>
+                    </div>
+                </div>
+
+                <!-- Mode Selector -->
+                <div class="mode-selector">
+                    <button class="mode-btn auto active" id="autoBtn">TỰ ĐỘNG</button>
+                    <button class="mode-btn manual" id="manualBtn">THỦ CÔNG</button>
+                </div>
+
+                <!-- Auto Control -->
+                <div class="auto-control" id="autoControl">
+                    <button class="control-btn vao" id="entreBtn">VÀO</button>
+                    <button class="control-btn ra" id="exitBtn">LẤY RA</button>
+                </div>
+
+                <!-- Parking Spaces -->
+                <div class="parking-spaces">
+                    <div class="parking-title">TÌNH TRẠNG CHỖ ĐỖ</div>
+                    <div class="spaces-grid" id="spacesGrid">
+                        <!-- Spaces will be generated by JavaScript -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Section -->
+            <div class="right-section">
+                <!-- Available Spaces -->
+                <div class="available-box">
+                    <div class="available-label">SỐ XE</div>
+                    <div class="available-number" id="availableCount">2</div>
+                </div>
+
+                <!-- Fee Section -->
+                <div class="fee-section">
+                    <div class="fee-item">
+                        <label class="fee-label">TH.GIAN GỬI</label>
+                        <input type="text" class="fee-value" id="parkingTime" value="0h 00m" readonly>
+                    </div>
+                    <div class="fee-item">
+                        <label class="fee-label">PHÍ GỬI</label>
+                        <input type="text" class="fee-value" id="parkingFee" value="0 VNĐ" readonly>
+                    </div>
+                </div>
+
+                <!-- Manual Control -->
+                <div class="manual-control" id="manualControl" style="display: none;">
+                    <button class="manual-btn arrow" id="upBtn">⬆️ LÊN</button>
+                    <button class="manual-btn arrow" id="downBtn">⬇️ XUỐNG</button>
+                    <button class="manual-btn arrow" id="leftBtn">⬅️ TRÁI</button>
+                    <button class="manual-btn arrow" id="rightBtn">➡️ PHẢI</button>
+                    <button class="manual-btn" style="grid-column: 1/3;" id="stopBtn">⏹️ DỪNG</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <button class="exit-btn" id="exitSystemBtn">THOÁT</button>
+        </div>
+    </div>
+
+    <script>
+        // Data
+        const parkingSpaces = 9;
+        const parkingFeePerHour = 50000; // VNĐ
+
+        // State
+        let currentMode = 'auto'; // 'auto' or 'manual'
+        let parkingData = {
+            spaces: Array(parkingSpaces).fill(0).map((_, i) => ({
+                id: i + 1,
+                status: i < 4 ? 'occupied' : 'empty' // 0 = empty, 1 = occupied, 2 = processing
+            }))
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            renderParkingSpaces();
+            setupEventListeners();
+            updateAvailableCount();
+        });
+
+        // Render Parking Spaces
+        function renderParkingSpaces() {
+            const grid = document.getElementById('spacesGrid');
+            grid.innerHTML = '';
+
+            parkingData.spaces.forEach(space => {
+                const spaceEl = document.createElement('div');
+                spaceEl.className = `space ${space.status}`;
+                spaceEl.innerHTML = `
+                    <div class="space-number">${space.id}</div>
+                    <div class="space-price">26A'518.48</div>
+                `;
+                spaceEl.onclick = () => toggleSpace(space.id - 1);
+                grid.appendChild(spaceEl);
+            });
+        }
+
+        // Toggle Space Status
+        function toggleSpace(index) {
+            if (currentMode === 'auto') {
+                const statuses = ['empty', 'occupied', 'processing'];
+                const currentStatus = parkingData.spaces[index].status;
+                const currentIndex = statuses.indexOf(currentStatus);
+                parkingData.spaces[index].status = statuses[(currentIndex + 1) % statuses.length];
+                renderParkingSpaces();
+                updateAvailableCount();
+            }
+        }
+
+        // Update Available Count
+        function updateAvailableCount() {
+            const available = parkingData.spaces.filter(s => s.status === 'empty').length;
+            document.getElementById('availableCount').textContent = available;
+        }
+
+        // Setup Event Listeners
+        function setupEventListeners() {
+            // Mode Buttons
+            document.getElementById('autoBtn').addEventListener('click', function() {
+                switchMode('auto');
+            });
+
+            document.getElementById('manualBtn').addEventListener('click', function() {
+                switchMode('manual');
+            });
+
+            // Control Buttons
+            document.getElementById('entreBtn').addEventListener('click', function() {
+                showStatus('Đang xử lý xe vào...', 'info');
+                setTimeout(() => {
+                    showStatus('Xe vào thành công!', 'success');
+                    updateParkingTime();
+                }, 1500);
+            });
+
+            document.getElementById('exitBtn').addEventListener('click', function() {
+                showStatus('Đang xử lý xe ra...', 'info');
+                setTimeout(() => {
+                    showStatus('Xe ra thành công!', 'success');
+                }, 1500);
+            });
+
+            // Manual Controls
+            document.getElementById('upBtn').addEventListener('click', function() {
+                sendCommand('UP');
+            });
+
+            document.getElementById('downBtn').addEventListener('click', function() {
+                sendCommand('DOWN');
+            });
+
+            document.getElementById('leftBtn').addEventListener('click', function() {
+                sendCommand('LEFT');
+            });
+
+            document.getElementById('rightBtn').addEventListener('click', function() {
+                sendCommand('RIGHT');
+            });
+
+            document.getElementById('stopBtn').addEventListener('click', function() {
+                sendCommand('STOP');
+                showStatus('Dừng thành công!', 'info');
+            });
+
+            // Exit System
+            document.getElementById('exitSystemBtn').addEventListener('click', function() {
+                if (confirm('Bạn có chắc chắn muốn thoát?')) {
+                    showStatus('Thoát ứng dụng...', 'info');
+                }
+            });
+        }
+
+        // Switch Mode
+        function switchMode(mode) {
+            currentMode = mode;
+
+            const autoBtn = document.getElementById('autoBtn');
+            const manualBtn = document.getElementById('manualBtn');
+            const autoControl = document.getElementById('autoControl');
+            const manualControl = document.getElementById('manualControl');
+
+            if (mode === 'auto') {
+                autoBtn.classList.add('active');
+                manualBtn.classList.remove('active');
+                autoControl.style.display = 'grid';
+                manualControl.style.display = 'none';
+                showStatus('Chế độ tự động bật!', 'success');
+            } else {
+                autoBtn.classList.remove('active');
+                manualBtn.classList.add('active');
+                autoControl.style.display = 'none';
+                manualControl.style.display = 'grid';
+                showStatus('Chế độ thủ công bật!', 'success');
+            }
+        }
+
+        // Send Command
+        function sendCommand(command) {
+            console.log('Gửi lệnh:', command);
+            showStatus(`Lệnh ${command} được gửi!`, 'info');
+            // Here you would send command via MQTT or API
+        }
+
+        // Update Parking Time
+        function updateParkingTime() {
+            const hours = 4;
+            const minutes = 39;
+            document.getElementById('parkingTime').value = `${hours}h ${minutes}m`;
+            
+            const fee = (hours + minutes / 60) * parkingFeePerHour;
+            document.getElementById('parkingFee').value = `${Math.round(fee)} VNĐ`;
+        }
+
+        // Show Status Message
+        function showStatus(message, type = 'info') {
+            const existingMsg = document.querySelector('.status-message');
+            if (existingMsg) {
+                existingMsg.remove();
+            }
+
+            const msg = document.createElement('div');
+            msg.className = `status-message ${type}`;
+            msg.textContent = message;
+            document.body.appendChild(msg);
+
+            setTimeout(() => {
+                msg.style.animation = 'slideOut 0.3s ease-in-out';
+                setTimeout(() => msg.remove(), 300);
+            }, 3000);
+        }
+
+        // Add slideOut animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideOut {
+                to {
+                    transform: translateX(400px);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Initialize parking time
+        updateParkingTime();
+    </script>
+</body>
+</html>
